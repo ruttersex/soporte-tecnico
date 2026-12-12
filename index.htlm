@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal de Soporte Técnico IA</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212;
+            color: #e0e0e0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 15px;
+        }
+        .container {
+            background-color: #1e1e1e;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+            width: 100%;
+            max-width: 550px;
+        }
+        h1 {
+            text-align: center;
+            color: #4caf50;
+            margin-top: 0;
+            margin-bottom: 5px;
+        }
+        p.subtitle {
+            text-align: center;
+            color: #aaa;
+            font-size: 0.9em;
+            margin-bottom: 20px;
+        }
+        .config-panel {
+            background-color: #262626;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            border: 1px solid #333;
+        }
+        .config-panel summary {
+            cursor: pointer;
+            font-size: 0.85em;
+            color: #888;
+            user-select: none;
+        }
+        .config-panel input {
+            margin-top: 8px;
+            margin-bottom: 5px;
+            padding: 8px;
+            font-size: 0.85em;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 18px;
+            border: 1px solid #333;
+            border-radius: 6px;
+            background-color: #2c2c2c;
+            color: #fff;
+            box-sizing: border-box;
+            font-size: 1em;
+        }
+        textarea {
+            resize: vertical;
+            height: 110px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: space-between;
+        }
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            color: white;
+        }
+        button:hover { opacity: 0.85; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .btn-mantenimiento { background-color: #2196F3; }
+        .btn-sistema { background-color: #FF9800; }
+        .btn-diagnostico { background-color: #9C27B0; }
+
+        #respuesta-box {
+            margin-top: 25px;
+            padding: 15px;
+            background-color: #252525;
+            border-left: 4px solid #4caf50;
+            border-radius: 4px;
+            display: none;
+            white-space: pre-wrap;
+            line-height: 1.5;
+        }
+        .loader {
+            text-align: center;
+            color: #4caf50;
+            display: none;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Servicio Técnico IA</h1>
+    <p class="subtitle">Selecciona el área de consulta para registrar tu caso y recibir asistencia</p>
+
+    <!-- Panel desplegable para cambiar la URL del Webhook sin editar el código en GitHub -->
+    <details class="config-panel">
+        <summary>⚙️ Configurar URL del Webhook (n8n)</summary>
+        <input type="text" id="webhook-url" value="http://localhost:5678/webhook-test/servicio-tecnico" placeholder="https://ngrok-free.app">
+    </details>
+
+    <label for="cliente">Nombre o Equipo / ID:</label>
+    <input type="text" id="cliente" placeholder="Ej: PC-Taller-01 / Braian" required>
+
+    <label for="consulta">Descripción de la falla o solicitud:</label>
+    <textarea id="consulta" placeholder="Describe detalladamente qué ocurre con el equipo..." required></textarea>
+
+    <div class="btn-group">
+        <button class="btn-mantenimiento" onclick="enviarConsulta('Mantenimiento')">Mantenimiento</button>
+        <button class="btn-sistema" onclick="enviarConsulta('Sistema')">Sistema</button>
+        <button class="btn-diagnostico" onclick="enviarConsulta('Diagnóstico')">Diagnóstico</button>
+    </div>
+
+    <div class="loader" id="loader">Procesando consulta con IA y archivando reporte...</div>
+    <div id="respuesta-box"></div>
+</div>
+
+<script>
+    // Guarda la URL en el navegador para no tener que escribirla cada vez que recargas
+    const urlInput = document.getElementById('webhook-url');
+    if (localStorage.getItem('n8n_webhook_url')) {
+        urlInput.value = localStorage.getItem('n8n_webhook_url');
+    }
+    urlInput.addEventListener('change', () => {
+        localStorage.setItem('n8n_webhook_url', urlInput.value.trim());
+    });
+
+    async function enviarConsulta(categoria) {
+        const webhookUrl = urlInput.value.trim();
+        const cliente = document.getElementById('cliente').value.trim();
+        const consulta = document.getElementById('consulta').value.trim();
+        const loader = document.getElementById('loader');
+        const respuestaBox = document.getElementById('respuesta-box');
+        const botones = document.querySelectorAll('button');
+
+        if (!webhookUrl) {
+            alert('Por favor, configura la URL del Webhook en la pestaña superior.');
+            return;
+        }
+        if (!cliente || !consulta) {
+            alert('Por favor, completa tu nombre/equipo y la descripción del problema.');
+            return;
+        }
+
+        botones.forEach(btn => btn.disabled = true);
+        loader.style.display = 'block';
+        respuestaBox.style.display = 'none';
+        respuestaBox.style.borderLeftColor = '#4caf50';
+
+        try {
+            const response = await fetch(webhookUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    fecha: new Date().toLocaleString('es-AR'),
+                    cliente: cliente,
+                    categoria: categoria,
+                    consulta: consulta
+                })
+            });
+
+            if (!response.ok) throw new Error('Error HTTP ' + response.status);
+
+            const data = await response.json();
+            respuestaBox.innerText = data.respuesta || 'Consulta registrada correctamente. Se envió el reporte.';
+            respuestaBox.style.display = 'block';
+
+        } catch (error) {
+            respuestaBox.innerText = 'Error al conectar con n8n: ' + error.message + '\n\nNota: Si estás viendo esta web desde GitHub Pages (HTTPS), la URL del Webhook también debe ser HTTPS (ej. usando ngrok) o debes abrirla desde tu Apache local (HTTP).';
+            respuestaBox.style.borderLeftColor = '#f44336';
+            respuestaBox.style.display = 'block';
+        } finally {
+            loader.style.display = 'none';
+            botones.forEach(btn => btn.disabled = false);
+        }
+    }
+</script>
+
+</body>
+</html>
